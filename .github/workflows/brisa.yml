@@ -1,173 +1,45 @@
-name: Gerar Brisa IPA
-
-on:
-  workflow_dispatch:
-    inputs:
-      configuration:
-        description: Production-optimized or fast validation build
-        required: true
-        type: choice
-        options:
-          - Debug
-          - Release
-        default: Release
-      disable_phases:
-        description: "iOS Release: Kotlin/Native phases to skip."
-        required: false
-        type: choice
-        default: skip-both
-        options:
-          - full
-          - skip-static-init
-          - skip-devirtualization
-          - skip-both
-
-permissions:
-  contents: read
-
-concurrency:
-  group: brisa-build-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  build:
-    name: Build unsigned full ${{ inputs.configuration }} IPA
-    runs-on: xcode-27
-    timeout-minutes: ${{ inputs.configuration == 'Release' && 180 || 30 }}
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-      GRADLE_OPTS: -Dfile.encoding=UTF-8
-      IOS_CONFIGURATION: ${{ inputs.configuration }}
-      NUVIO_IOS_PHASE_PROFILE: ${{ inputs.disable_phases }}
-      KOTLIN_DAEMON_JVMARGS: -Xmx1024M
-      NUVIO_GRADLE_JVMARGS: -Xmx2048M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M -XX:+UseG1GC
-      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx9216M -XX:+UseG1GC
-      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
-      CONTRIBUTIONS_URL: https://api.github.com/repos/luqmanfadlli/NuvioMobile-Enhanced/contributors?per_page=100
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v6
-
-      - name: Transformar em Brisa
-        run: |
-          res=composeApp/src/commonMain/composeResources
-          cp iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png $res/drawable/app_icon_original.png
-          echo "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" | base64 --decode > /tmp/logo.png
-          for f in $res/drawable/app_logo_wordmark*.png; do cp /tmp/logo.png "$f"; done
           python3 - <<'PY'
-          import glob, re
+          import glob
+          import re
+
           for f in glob.glob('composeApp/src/commonMain/composeResources/values*/strings.xml'):
-              t = open(f, encoding='utf-8').read()
-              t = re.sub(r'(<(?:string|item)\b[^>]*>)(.*?)(</(?:string|item)>)',
-                         lambda m: m[1] + re.sub(r'\bNuvio( Enhanced)?\b', 'Brisa', m[2]) + m[3], t, flags=re.S)
-              open(f, 'w', encoding='utf-8').write(t)
-                        for f, a, b in [('iosApp/Configuration/Config.xcconfig', 'PRODUCT_NAME=Nuvio Enhanced', 'PRODUCT_NAME=Brisa'),
-                          ('iosApp/iosApp/Info.plist', 'Nuvio ', 'Brisa ')]:
-              t = open(f, encoding='utf-8').read()
-              if a in t:
-                  t = t.replace(a, b)
-              open(f, 'w', encoding='utf-8').write(t)
-              open(f, 'w', encoding='utf-8').write(t)
-              open(f, 'w', encoding='utf-8').write(t)
+              with open(f, encoding='utf-8') as file:
+                  t = file.read()
+
+              t = re.sub(
+                  r'(<(?:string|item)\b[^>]*>)(.*?)(</(?:string|item)>)',
+                  lambda m: m[1] + re.sub(
+                      r'\bNuvio( Enhanced)?\b',
+                      'Brisa',
+                      m[2]
+                  ) + m[3],
+                  t,
+                  flags=re.S
+              )
+
+              with open(f, 'w', encoding='utf-8') as file:
+                  file.write(t)
+
+          replacements = [
+              (
+                  'iosApp/Configuration/Config.xcconfig',
+                  'PRODUCT_NAME=Nuvio Enhanced',
+                  'PRODUCT_NAME=Brisa'
+              ),
+              (
+                  'iosApp/iosApp/Info.plist',
+                  'Nuvio ',
+                  'Brisa '
+              )
+          ]
+
+          for f, old, new in replacements:
+              with open(f, encoding='utf-8') as file:
+                  t = file.read()
+
+              if old in t:
+                  t = t.replace(old, new)
+
+              with open(f, 'w', encoding='utf-8') as file:
+                  file.write(t)
           PY
-
-      - name: Set up Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Cache Kotlin Native
-        uses: actions/cache@v5
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: |
-            konan-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Verify Apple toolchain
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-
-      - name: Configure runtime properties
-        if: env.RELEASE_PROPERTIES_BASE64 != ''
-        run: |
-          printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
-          sed -i '' -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
-          if [[ -n "${CONTRIBUTIONS_URL}" ]]; then
-            printf 'CONTRIBUTIONS_URL=%s\n' "${CONTRIBUTIONS_URL}" >> local.properties
-          fi
-
-      - name: Constrain Gradle memory for the hosted runner
-        run: |
-          gradle_user_home="${GRADLE_USER_HOME:-${HOME}/.gradle}"
-          mkdir -p "${gradle_user_home}"
-          {
-            echo "org.gradle.jvmargs=${NUVIO_GRADLE_JVMARGS}"
-            echo "kotlin.daemon.jvmargs=${KOTLIN_DAEMON_JVMARGS}"
-            echo "kotlin.native.jvmArgs=${NUVIO_KOTLIN_NATIVE_JVMARGS}"
-            echo "org.gradle.parallel=false"
-            echo "org.gradle.workers.max=1"
-            echo "kotlin.native.disableCompilerDaemon=true"
-            case "${NUVIO_IOS_PHASE_PROFILE:-skip-both}" in
-              full) NUVIO_IOS_DISABLE_PHASES="" ;;
-              skip-static-init) NUVIO_IOS_DISABLE_PHASES="RemoveRedundantCallsToStaticInitializersPhase" ;;
-              skip-devirtualization) NUVIO_IOS_DISABLE_PHASES="DevirtualizationAnalysis,Devirtualization" ;;
-              *) NUVIO_IOS_DISABLE_PHASES="DevirtualizationAnalysis,Devirtualization,RemoveRedundantCallsToStaticInitializersPhase" ;;
-            esac
-            if [ -n "${NUVIO_IOS_DISABLE_PHASES}" ]; then
-              echo "nuvio.ios.releaseDisablePhases=${NUVIO_IOS_DISABLE_PHASES}"
-            fi
-          } >> "${gradle_user_home}/gradle.properties"
-          cat "${gradle_user_home}/gradle.properties"
-
-      - name: Prepare iOS dependencies
-        run: ./scripts/prepare-ios-dependencies.sh
-
-      - name: Build unsigned full ${{ inputs.configuration }} IPA
-        run: |
-          (
-            while sleep 60; do
-              echo "::group::Build resources $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-              uptime
-              vm_stat
-              ps -Ao pid,etime,%cpu,rss,command -r | head -n 12 || true
-              echo "::endgroup::"
-            done
-          ) &
-          monitor_pid=$!
-          trap 'kill "${monitor_pid}" 2>/dev/null || true' EXIT
-          ./scripts/build-ios-ipa.sh
-
-      - name: Summarize IPA
-        run: |
-          configuration_slug="$(printf '%s' "${IOS_CONFIGURATION}" | tr '[:upper:]' '[:lower:]')"
-          ipa_path="$(find build/ios-ipa -maxdepth 1 -type f -name "*-${configuration_slug}.ipa" -print -quit)"
-          if [[ -z "${ipa_path}" ]]; then
-            echo "No IPA was produced." >&2
-            exit 1
-          fi
-
-          {
-            echo "## Test IPA"
-            echo
-            echo "- File: $(basename "${ipa_path}")"
-            echo "- Size: $(du -h "${ipa_path}" | cut -f1)"
-            echo "- SHA-256: $(shasum -a 256 "${ipa_path}" | awk '{print $1}')"
-            echo "- Distribution: full"
-            echo "- Configuration: ${IOS_CONFIGURATION}"
-            echo "- Signing: unsigned"
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-      - name: Upload test IPA
-        uses: actions/upload-artifact@v7
-        with:
-          name: Brisa-ipa
-          path: build/ios-ipa/*.ipa
-          if-no-files-found: error
-          retention-days: 7
