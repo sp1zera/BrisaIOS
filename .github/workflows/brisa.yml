@@ -62,11 +62,12 @@ jobs:
               t = re.sub(r'(<(?:string|item)\b[^>]*>)(.*?)(</(?:string|item)>)',
                          lambda m: m[1] + re.sub(r'\bNuvio( Enhanced)?\b', 'Brisa', m[2]) + m[3], t, flags=re.S)
               open(f, 'w', encoding='utf-8').write(t)
-                    for f, a, b in [('iosApp/Configuration/Config.xcconfig', 'PRODUCT_NAME=Nuvio Enhanced', 'PRODUCT_NAME=Brisa'),
+              for f, a, b in [('iosApp/Configuration/Config.xcconfig', 'PRODUCT_NAME=Nuvio Enhanced', 'PRODUCT_NAME=Brisa'),
                           ('iosApp/iosApp/Info.plist', 'Nuvio ', 'Brisa ')]:
               t = open(f, encoding='utf-8').read()
               if a in t:
                   t = t.replace(a, b)
+              open(f, 'w', encoding='utf-8').write(t)
               open(f, 'w', encoding='utf-8').write(t)
           PY
 
